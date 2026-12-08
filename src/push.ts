@@ -34,12 +34,16 @@ export async function ensureChannel() {
  * After login: create the channel, ask for POST_NOTIFICATIONS (Android 13+), get the native FCM token
  * and register it with the backend. Safe to call on every app start; silent if the user said no.
  */
+// Set by the app lock so the system permission dialog does not count as leaving the app (avoids a circular import).
+let graceForPrompt: () => void = () => {};
+export function setPromptGrace(fn: () => void) { graceForPrompt = fn; }
+
 export async function registerForPush(): Promise<string | null> {
   if (Platform.OS !== "android") return null;
   try {
     await ensureChannel();
     let perm = await Notifications.getPermissionsAsync();
-    if (!perm.granted && perm.canAskAgain) perm = await Notifications.requestPermissionsAsync();
+    if (!perm.granted && perm.canAskAgain) { graceForPrompt(); perm = await Notifications.requestPermissionsAsync(); }
     if (!perm.granted) return null;
     const t = await Notifications.getDevicePushTokenAsync();
     const token = typeof t.data === "string" ? t.data : String(t.data);

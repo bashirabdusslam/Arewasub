@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { expectExternal } from "../applock";
 import * as Contacts from "expo-contacts/legacy";
 import { api, Plan } from "../api";
 import { useAuth } from "../auth";
@@ -33,6 +34,7 @@ function PhoneField({ value, onChange, hint, inputRef }: { value: string; onChan
   async function pick() {
     if (Platform.OS === "web") { inputRef.current?.focus(); return; }
     try {
+      expectExternal();
       const perm = await Contacts.requestPermissionsAsync();
       if (perm.status !== "granted") { toast("Allow contacts to pick a number"); inputRef.current?.focus(); return; }
       const c = await Contacts.presentContactPickerAsync();

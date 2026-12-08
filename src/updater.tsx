@@ -5,6 +5,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { File } from "expo-file-system";
 import * as Crypto from "expo-crypto";
 import * as IntentLauncher from "expo-intent-launcher";
+import { expectExternal } from "./applock";
 import * as SecureStore from "expo-secure-store";
 import { API_BASE, AppVersion } from "./api";
 import { C } from "./theme";
@@ -104,6 +105,7 @@ export function UpdateGate() {
       }
       setPhase("installing");
       const uri = await FileSystem.getContentUriAsync(res.uri);
+      expectExternal(10 * 60_000);
       await IntentLauncher.startActivityAsync("android.intent.action.VIEW", {
         data: uri,
         type: "application/vnd.android.package-archive",

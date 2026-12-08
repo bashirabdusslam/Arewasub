@@ -107,6 +107,8 @@ export function ProfileScreen() {
         <Divider />
         <Row icon="shield" label="Transaction PIN" onPress={() => nav.navigate("ChangePin")} />
         <Divider />
+        <Row icon="lock" label="App lock · Kulle app" onPress={() => nav.navigate("AppLock")} />
+        <Divider />
         <Row icon="gift" label="My Rewards" onPress={() => nav.navigate("Referral")} />
       </Group>
 
@@ -371,6 +373,8 @@ export function ServicesScreen() {
 
 export function ChangePinScreen() {
   const nav = useNavigation<any>();
+  const { me, refreshMe } = useAuth();
+  const creating = me?.user.hasPin === false;
   const [password, setPassword] = useState("");
   const [pin, setPin] = useState("");
   const [pin2, setPin2] = useState("");
@@ -385,13 +389,14 @@ export function ChangePinScreen() {
     const r = await api("/api/me/pin", { body: { password, pin } });
     setBusy(false);
     if (!r.ok) return setErr(r.message);
-    toast("Transaction PIN changed");
+    toast(creating ? "Transaction PIN created" : "Transaction PIN changed");
+    refreshMe();
     nav.navigate("Profile");
   }
   const digits = (f: (v: string) => void) => (v: string) => f(v.replace(/\D/g, "").slice(0, 4));
   return (
     <Screen>
-      <PageTitle title="Transaction PIN" sub="Your 4-digit PIN confirms every purchase." />
+      <PageTitle title={creating ? "Create PIN · Kirkiri PIN" : "Transaction PIN"} sub="Your 4-digit PIN confirms every purchase and unlocks the app." />
       <View style={{ backgroundColor: C.card, borderRadius: 24, padding: 16, gap: 14, borderWidth: 1, borderColor: C.line2 }}>
         <Field label="Account password" icon="lock" value={password} onChangeText={setPassword} secure />
         <Field label="New PIN" icon="shield" value={pin} onChangeText={digits(setPin)} secure keyboardType="number-pad" maxLength={4} placeholder="••••" />

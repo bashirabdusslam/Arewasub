@@ -16,6 +16,9 @@ import { C } from "./src/theme";
 import { ToastHost } from "./src/ui";
 import { AppHeader, BottomNav } from "./src/Shell";
 import { UpdateGate } from "./src/updater";
+import { AppLockProvider, LockScreen, useAppLock } from "./src/applock";
+import { AppLockScreen } from "./src/screens/AppLock";
+import { Alert } from "react-native";
 import { registerForPush, setupNotificationHandler, targetOf, watchTokenChanges } from "./src/push";
 import { LoginScreen, RegisterScreen, ForgotScreen } from "./src/screens/Auth";
 import { HomeScreen } from "./src/screens/Home";
@@ -65,6 +68,22 @@ function PushBridge({ navReady }: { navReady: boolean }) {
   return null;
 }
 
+/** Signed in without a transaction PIN: ask once per app session to create one (the app lock needs it). */
+function PinNudge({ navReady }: { navReady: boolean }) {
+  const { me } = useAuth();
+  const { locked } = useAppLock();
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!navReady || locked || asked.current || me?.user.hasPin !== false) return;
+    asked.current = true;
+    Alert.alert("Kirkiri PIN · Create your PIN", "Ka kirkiri PIN mai lamba 4 don kare app dinka da sayayya.\nCreate a 4-digit transaction PIN to lock the app and confirm purchases.", [
+      { text: "Daga baya · Later", style: "cancel" },
+      { text: "Kirkiri · Create", onPress: () => { if (navRef.isReady()) navRef.navigate("Main", { screen: "ChangePin" }); } },
+    ]);
+  }, [navReady, locked, me?.user.hasPin]);
+  return null;
+}
+
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
@@ -93,6 +112,7 @@ function Dashboard() {
       <Tab.Screen name="Services" component={ServicesScreen} />
       <Tab.Screen name="ChangePin" component={ChangePinScreen} />
       <Tab.Screen name="ChangePassword" component={ChangePasswordScreen} />
+      <Tab.Screen name="AppLock" component={AppLockScreen} />
     </Tab.Navigator>
   );
 }
@@ -139,7 +159,9 @@ function Gate() {
         <Root />
       </NavigationContainer>
       <PushBridge navReady={navReady} />
+      <PinNudge navReady={navReady} />
       <UpdateGate />
+      <LockScreen />
       <ToastHost />
     </View>
   );
@@ -150,7 +172,9 @@ export default function App() {
     <SafeAreaProvider>
       <PrefsProvider>
         <AuthProvider>
-          <Gate />
+          <AppLockProvider>
+            <Gate />
+          </AppLockProvider>
         </AuthProvider>
       </PrefsProvider>
     </SafeAreaProvider>

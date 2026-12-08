@@ -4,6 +4,7 @@ import { Feather } from "@expo/vector-icons";
 import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import { api, Tx, TxDetail, VirtualAccount } from "../api";
 import { useAuth } from "../auth";
+import { expectExternal, useAllowScreenshotsHere } from "../applock";
 import { C, F, NETWORKS, TX_LABEL, darkOn, fmtDate, naira, statusOf } from "../theme";
 import { Btn, CopyPill, ErrorBox, Loading, PageCard, PageTitle, Retry, Screen, SectionHead, Sheet, T, TxEmpty, TxItem, copy, shadow } from "../ui";
 
@@ -236,6 +237,7 @@ export function TransactionsScreen() {
 /** Website /dashboard/transactions/[ref] receipt */
 export function ReceiptScreen() {
   const nav = useNavigation<any>();
+  useAllowScreenshotsHere(); // receipts can be screenshotted even with "Hide in recent apps" on
   const route = useRoute<any>();
   const reference: string = route.params?.reference;
   const { me, refreshMe } = useAuth();
@@ -356,7 +358,7 @@ export function ReceiptScreen() {
 
       <View style={{ flexDirection: "row", gap: 8 }}>
         {[
-          { label: "Share", icon: "share-2", color: darkOn() ? C.accent : "#25256a", on: () => Share.share({ message: shareText }) },
+          { label: "Share", icon: "share-2", color: darkOn() ? C.accent : "#25256a", on: () => { expectExternal(); Share.share({ message: shareText }); } },
           { label: "WhatsApp", icon: "message-circle", color: C.greenDeep, on: () => Linking.openURL(`https://wa.me/?text=${encodeURIComponent(shareText)}`) },
           { label: "Copy", icon: "copy", color: darkOn() ? C.accent : "#25256a", on: () => copy(shareText, "Receipt copied") },
         ].map((b) => (

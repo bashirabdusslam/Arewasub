@@ -27,7 +27,7 @@ export async function saveToken(t: string | null) {
   } catch {}
 }
 
-export type ApiResult<T = Record<string, unknown>> = ({ ok: true } & T) | { ok: false; message: string; status?: number };
+export type ApiResult<T = Record<string, unknown>> = ({ ok: true } & T) | { ok: false; message: string; status?: number; data?: any };
 
 export async function api<T = Record<string, any>>(path: string, opts: { method?: string; body?: unknown; timeoutMs?: number } = {}): Promise<ApiResult<T>> {
   const ctrl = new AbortController();
@@ -52,7 +52,7 @@ export async function api<T = Record<string, any>>(path: string, opts: { method?
       onUnauthorized?.();
     }
     if (!json || typeof json !== "object") return { ok: false, message: `Server error (${res.status}). Please try again.`, status: res.status };
-    if (!res.ok || json.ok === false) return { ok: false, message: json.message || `Request failed (${res.status})`, status: res.status };
+    if (!res.ok || json.ok === false) return { ok: false, message: json.message || `Request failed (${res.status})`, status: res.status, data: json };
     return json as ApiResult<T>;
   } catch (e: any) {
     if (e?.name === "AbortError") return { ok: false, message: "The request took too long. Check your connection and try again." };
@@ -64,7 +64,7 @@ export async function api<T = Record<string, any>>(path: string, opts: { method?
 
 // ---- Shapes returned by the backend ----
 export type Me = {
-  user: { id: number; fullName: string; email: string; phone: string; role: string; balance: number; referralBonus: number; referralCode: string; createdAt: string };
+  user: { id: number; fullName: string; email: string; phone: string; role: string; balance: number; referralBonus: number; referralCode: string; createdAt: string; hasPin?: boolean };
   settings: { announcement: string; airtimeDiscount: Record<string, number>; airtimeMin: number; airtimeMax: number; referralBonusAmount: number };
   contact: { phone: string; whatsapp: string; email: string; address: string; facebook?: string; instagram?: string };
   referral: { invited: number; funded: number; link: string };
