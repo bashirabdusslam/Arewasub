@@ -80,4 +80,4 @@ export type TxDetail = {
   planName: string | null; validity: string | null;
 };
 export type VirtualAccount = { bank_name: string; account_number: string; account_name: string; bank_id: string | null };
-export type AppVersion = { latestVersionCode: number; versionName: string; apkUrl: string; notes: string; force: boolean };
+export type AppVersion = { latestVersionCode: number; versionName: string; apkUrl: string; sha256: string; size?: number; notes: string; force: boolean };

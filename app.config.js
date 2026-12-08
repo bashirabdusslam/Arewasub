@@ -1,18 +1,19 @@
 // AREWASUB native app config (Expo prebuild -> native Android project).
 // versionCode must increase with every release (the in-app updater compares it with /api/app/version).
-const versionCode = 3;
+const versionCode = 4;
 
 module.exports = {
   expo: {
     name: "AREWASUB",
     slug: "arewasub-app",
-    version: "1.2.0",
+    version: "1.3.0",
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
     backgroundColor: "#f8fafc",
     android: {
       package: "com.arewasub.mobile",
+      allowBackup: false,
       googleServicesFile: "./google-services.json",
       versionCode,
       adaptiveIcon: {

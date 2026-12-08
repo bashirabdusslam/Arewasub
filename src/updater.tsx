@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, AppState, Image, Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import Constants from "expo-constants";
 import * as FileSystem from "expo-file-system/legacy";
+import { File } from "expo-file-system";
+import * as Crypto from "expo-crypto";
 import * as IntentLauncher from "expo-intent-launcher";
 import * as SecureStore from "expo-secure-store";
 import { API_BASE, AppVersion } from "./api";
@@ -18,6 +20,20 @@ const LATER_KEY = "aw_update_later";
 const FLAG_GRANT_READ_URI_PERMISSION = 1;
 const FLAG_ACTIVITY_NEW_TASK = 0x10000000;
 
+// Updates are only ever downloaded from our own site, and only installed if the file's SHA-256 matches the server's.
+const APK_HOSTS = ["arewasub.vercel.app", "arewasub.com.ng", "www.arewasub.com.ng"];
+
+export function isAllowedApkUrl(u: string): boolean {
+  const m = /^https:\/\/([^/:@?#]+)(?::443)?(\/[^?#]*)?(?:[?#].*)?$/i.exec(String(u || ""));
+  return !!m && APK_HOSTS.includes(m[1].toLowerCase()) && /\.apk$/i.test(m[2] || "");
+}
+
+async function sha256OfFile(uri: string): Promise<string> {
+  const buf = await new File(uri).arrayBuffer();
+  const d = await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, new Uint8Array(buf));
+  return Array.from(new Uint8Array(d)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 async function fetchVersion(): Promise<AppVersion | null> {
   try {
     const ctrl = new AbortController();
@@ -27,6 +43,8 @@ async function fetchVersion(): Promise<AppVersion | null> {
     if (!r.ok) return null;
     const j = await r.json();
     if (!j || typeof j.latestVersionCode !== "number" || !j.apkUrl) return null;
+    // Ignore any update that is not on our own host or has no valid SHA-256.
+    if (!isAllowedApkUrl(j.apkUrl) || typeof j.sha256 !== "string" || !/^[0-9a-f]{64}$/i.test(j.sha256)) return null;
     return j as AppVersion;
   } catch {
     return null;
@@ -35,7 +53,7 @@ async function fetchVersion(): Promise<AppVersion | null> {
 
 export function UpdateGate() {
   const [info, setInfo] = useState<AppVersion | null>(null);
-  const [phase, setPhase] = useState<"idle" | "downloading" | "installing" | "error">("idle");
+  const [phase, setPhase] = useState<"idle" | "downloading" | "verifying" | "installing" | "error">("idle");
   const [progress, setProgress] = useState(0);
   const [err, setErr] = useState("");
   const lastCheck = useRef(0);
@@ -78,6 +96,12 @@ export function UpdateGate() {
       });
       const res = await dl.downloadAsync();
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`Download failed (${res?.status ?? "no response"})`);
+      setPhase("verifying");
+      const hash = await sha256OfFile(res.uri);
+      if (hash !== info.sha256.toLowerCase()) {
+        await FileSystem.deleteAsync(res.uri, { idempotent: true }).catch(() => {});
+        throw new Error("The downloaded file failed the security check and was deleted.");
+      }
       setPhase("installing");
       const uri = await FileSystem.getContentUriAsync(res.uri);
       await IntentLauncher.startActivityAsync("android.intent.action.VIEW", {
@@ -127,6 +151,12 @@ export function UpdateGate() {
                 <T w="semibold" style={{ fontSize: 12.5, color: C.muted, textAlign: "center" }}>Downloading… {pct}%</T>
               </View>
             ) : null}
+            {phase === "verifying" ? (
+              <View style={{ flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center" }}>
+                <ActivityIndicator color={C.accent} />
+                <T w="semibold" style={{ fontSize: 12.5, color: C.muted }}>Checking the file…</T>
+              </View>
+            ) : null}
             {phase === "installing" ? (
               <View style={{ flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center" }}>
                 <ActivityIndicator color={C.accent} />
@@ -135,7 +165,7 @@ export function UpdateGate() {
             ) : null}
             {phase === "error" ? <T w="semibold" style={{ fontSize: 13, color: C.red, textAlign: "center" }}>{err} Please try again.</T> : null}
             <Btn title={phase === "downloading" ? "Downloading…" : phase === "error" ? "Try again" : phase === "installing" ? "Install again" : "Update now"}
-              icon="download" onPress={install} disabled={phase === "downloading"} />
+              icon="download" onPress={install} disabled={phase === "downloading" || phase === "verifying"} />
             {!info.force ? (
               <Pressable onPress={later} disabled={phase === "downloading"} style={{ alignItems: "center", paddingVertical: 6 }}>
                 <T w="bold" style={{ color: C.muted, fontSize: 14 }}>Later</T>

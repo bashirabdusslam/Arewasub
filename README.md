@@ -28,3 +28,10 @@ and opens the Android installer. Bump `versionCode` in app.config.js for every r
 - After login the app creates the `arewasub` channel ("AREWASUB"), asks for POST_NOTIFICATIONS (Android 13+), and registers the token with `POST /api/devices`; logout calls `DELETE /api/devices`.
 - Tapping a notification opens the receipt when the message has `data.ref`, otherwise the Notifications screen (which lists `GET /api/notifications` + the announcement).
 - The server sends with the Firebase service account (Vercel env `FIREBASE_SERVICE_ACCOUNT`), which is never stored in this repo.
+
+## Security update (v1.3.0, versionCode 4)
+- In-app updater only accepts APK links on arewasub.vercel.app / arewasub.com.ng and checks the file's SHA-256
+  (from `/api/app/version`) before opening the installer; a mismatching file is deleted.
+- `android:allowBackup="false"`.
+- Admin two-factor login (6-digit authenticator code) on the login screen.
+- "Sign out of all devices"; changing the password keeps this phone signed in with a fresh session and signs out the others.

@@ -3,7 +3,7 @@ import { Alert, Linking, Pressable, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import Constants from "expo-constants";
-import { api, API_BASE } from "../api";
+import { api, API_BASE, saveToken } from "../api";
 import { useAuth } from "../auth";
 import { usePrefs, ThemeMode } from "../prefs";
 import { C, darkOn, fmtWhen, naira } from "../theme";
@@ -129,6 +129,18 @@ export function ProfileScreen() {
         style={{ height: 56, borderRadius: 16, backgroundColor: C.redBg, borderWidth: 1, borderColor: darkOn() ? "transparent" : "#fee2e2", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}>
         <Feather name="log-out" size={18} color={C.red} />
         <T w="extrabold" style={{ fontSize: 15, color: C.red }}>Sign Out</T>
+      </Pressable>
+      <Pressable onPress={() => Alert.alert("Sign out of all devices", "This signs your account out on every phone and browser, including this one.", [
+          { text: "Cancel", style: "cancel" },
+          { text: "Sign out everywhere", style: "destructive", onPress: async () => {
+            const r = await api("/api/auth/logout-all", { body: {} });
+            if (!r.ok) { toast(r.message || "Could not sign out everywhere"); return; }
+            signOut({ expired: true });
+          } },
+        ])}
+        style={{ height: 44, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6 }}>
+        <Feather name="smartphone" size={15} color={C.red} />
+        <T w="bold" style={{ fontSize: 13, color: C.red }}>Sign out of all devices</T>
       </Pressable>
 
       <View style={{ alignItems: "center", paddingTop: 4, paddingBottom: 8 }}>
@@ -404,10 +416,12 @@ export function ChangePasswordScreen() {
     if (next.length < 8) return setErr("Password must be at least 8 characters");
     if (next !== next2) return setErr("The new passwords do not match");
     setBusy(true);
-    const r = await api("/api/me/password", { body: { currentPassword: cur, newPassword: next } });
+    const r = await api<{ token?: string }>("/api/me/password", { body: { currentPassword: cur, newPassword: next } });
     setBusy(false);
     if (!r.ok) return setErr(r.message);
-    toast("Password changed");
+    // The server signs out every other device and gives this phone a fresh session.
+    if (r.token) await saveToken(r.token);
+    toast("Password changed. Other devices were signed out.");
     nav.navigate("Profile");
   }
   return (

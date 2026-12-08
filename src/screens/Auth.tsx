@@ -52,17 +52,47 @@ export function LoginScreen() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
+  const [ticket, setTicket] = useState<string | null>(null);
+  const [code, setCode] = useState("");
 
   async function submit() {
     setErr("");
     if (!email.trim()) return setErr("Enter your email or phone");
     if (!password) return setErr("Enter your password");
     setLoading(true);
-    const r = await api<{ token?: string }>("/api/auth/login", { body: { email: email.trim(), password } });
+    const r = await api<{ token?: string; needs2fa?: boolean; ticket?: string }>("/api/auth/login", { body: { email: email.trim(), password } });
     setLoading(false);
     if (!r.ok) return setErr(r.message || "Login failed");
+    if (r.needs2fa && r.ticket) { setTicket(r.ticket); setPassword(""); return; }
     if (!r.token) return setErr("Login worked but the server did not return a session. Please update the app.");
     await signIn(r.token);
+  }
+
+  async function submitCode() {
+    setErr("");
+    if (code.trim().length < 6) return setErr("Enter the 6-digit code");
+    setLoading(true);
+    const r = await api<{ token?: string; restart?: boolean }>("/api/auth/login/2fa", { body: { ticket, code: code.trim() } });
+    setLoading(false);
+    if (!r.ok) {
+      if ((r as any).status === 401 && /expired/i.test(r.message)) { setTicket(null); setCode(""); }
+      return setErr(r.message || "Wrong code");
+    }
+    if (!r.token) return setErr("Login worked but the server did not return a session. Please update the app.");
+    await signIn(r.token);
+  }
+
+  if (ticket) {
+    return (
+      <AuthShell title="Verify." footer={<Link text="Back to Sign In" onPress={() => { setTicket(null); setCode(""); setErr(""); }} />}>
+        <View style={{ gap: 28 }}>
+          <ULine label="Two-factor code" value={code} onChangeText={setCode} autoCapitalize="characters" placeholder="6-digit code or backup code" autoComplete="one-time-code" onSubmitEditing={submitCode} />
+          <T style={{ fontSize: 12.5, color: C.muted }}>Open your authenticator app and type the code for AREWASUB.</T>
+          <ErrorBox message={err} />
+          <Btn variant="auth" title={loading ? "Checking…" : "Verify"} iconRight={loading ? undefined : "arrow-right"} onPress={submitCode} loading={loading} style={{ borderRadius: 12 }} />
+        </View>
+      </AuthShell>
+    );
   }
 
   return (
