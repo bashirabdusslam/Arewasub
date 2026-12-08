@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "422327112678",
+    "project_id": "arewasub-e9e51",
+    "storage_bucket": "arewasub-e9e51.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:422327112678:android:ac9de82f11a443b2473c27",
+        "android_client_info": {
+          "package_name": "com.arewasub.mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyABe91ItKgptCiZJI9f6Pnqm5VSpVoH0gs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

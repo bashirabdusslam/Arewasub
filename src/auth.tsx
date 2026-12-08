@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { api, loadToken, Me, saveToken, setUnauthorizedHandler } from "./api";
+import { unregisterPush } from "./push";
 
 type AuthState = {
   ready: boolean;
@@ -8,7 +9,7 @@ type AuthState = {
   meError: string | null;
   refreshMe: () => Promise<Me | null>;
   signIn: (token: string) => Promise<void>;
-  signOut: () => Promise<void>;
+  signOut: (opts?: { expired?: boolean }) => Promise<void>;
 };
 
 const Ctx = createContext<AuthState>(null as unknown as AuthState);
@@ -20,7 +21,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [meError, setMeError] = useState<string | null>(null);
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (opts?: { expired?: boolean }) => {
+    // Remove this phone from push notifications while the session is still valid.
+    if (!opts?.expired) await unregisterPush();
     await saveToken(null);
     setMe(null);
     setSignedIn(false);
@@ -39,7 +42,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
-      signOut();
+      signOut({ expired: true });
     });
     (async () => {
       const t = await loadToken();

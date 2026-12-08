@@ -1,12 +1,12 @@
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 import { Alert, Linking, Pressable, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import Constants from "expo-constants";
 import { api, API_BASE } from "../api";
 import { useAuth } from "../auth";
 import { usePrefs, ThemeMode } from "../prefs";
-import { C, darkOn, naira } from "../theme";
+import { C, darkOn, fmtWhen, naira } from "../theme";
 import { Btn, CopyPill, ErrorBox, FeatherName, Field, Icon, Loading, PageTitle, Screen, SectionHead, T, copy, shadow, toast } from "../ui";
 import { SERVICE_TILES, ServiceGrid } from "./Home";
 
@@ -125,7 +125,7 @@ export function ProfileScreen() {
         <Row icon="user-x" label="Deactivate Account" danger onPress={() => Linking.openURL(deact)} />
       </Group>
 
-      <Pressable onPress={() => Alert.alert("Sign out", "Do you want to sign out?", [{ text: "Cancel", style: "cancel" }, { text: "Sign out", style: "destructive", onPress: signOut }])}
+      <Pressable onPress={() => Alert.alert("Sign out", "Do you want to sign out?", [{ text: "Cancel", style: "cancel" }, { text: "Sign out", style: "destructive", onPress: () => { signOut(); } }])}
         style={{ height: 56, borderRadius: 16, backgroundColor: C.redBg, borderWidth: 1, borderColor: darkOn() ? "transparent" : "#fee2e2", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}>
         <Feather name="log-out" size={18} color={C.red} />
         <T w="extrabold" style={{ fontSize: 15, color: C.red }}>Sign Out</T>
@@ -193,12 +193,26 @@ export function ReferralScreen() {
 }
 
 /** Website /dashboard/notifications */
+type AppNotification = { id: number; kind: string; title: string; body: string; ref: string | null; createdAt: string };
+
 export function NotificationsScreen() {
   const { me } = useAuth();
-  const a = me?.settings.announcement;
+  const nav = useNavigation<any>();
+  const [list, setList] = useState<AppNotification[] | null>(null);
+  const [announcement, setAnnouncement] = useState<string>(me?.settings.announcement || "");
+  const [err, setErr] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const load = useCallback(async () => {
+    const r = await api<{ announcement: string; notifications: AppNotification[] }>("/api/notifications");
+    if (r.ok) { setList(r.notifications || []); setAnnouncement(r.announcement || ""); setErr(""); }
+    else { setErr(r.message); setList((l) => l || []); }
+  }, []);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+  const a = announcement || me?.settings.announcement;
+  const empty = list !== null && !list.length && !a;
   return (
-    <Screen gap={20}>
-      <T w="extrabold" style={{ fontSize: 26, letterSpacing: -0.5, paddingHorizontal: 4 }}>Notifications</T>
+    <Screen gap={14} refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }}>
+      <T w="extrabold" style={{ fontSize: 26, letterSpacing: -0.5, paddingHorizontal: 4, marginBottom: 6 }}>Notifications</T>
       {a ? (
         <View style={{ flexDirection: "row", gap: 12, backgroundColor: C.card, borderRadius: 24, padding: 16, borderWidth: 1, borderColor: C.line2 }}>
           <View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: C.gold100, alignItems: "center", justifyContent: "center" }}><Feather name="volume-2" size={19} color={C.gold700} /></View>
@@ -207,13 +221,33 @@ export function NotificationsScreen() {
             <T style={{ fontSize: 13.5, color: C.body, marginTop: 2, lineHeight: 21 }}>{a}</T>
           </View>
         </View>
-      ) : (
+      ) : null}
+      {list === null && !err ? <Loading /> : null}
+      {err && !list?.length ? <ErrorBox message={err} /> : null}
+      {list?.map((n) => {
+        const failed = n.kind === "purchase" && /fail/i.test(n.title);
+        const icon: FeatherName = n.kind === "funding" ? "credit-card" : n.kind === "purchase" ? (failed ? "x-circle" : "check-circle") : "bell";
+        const fg = n.kind === "admin" ? C.arewa600 : failed ? C.red : C.green;
+        const bg = n.kind === "admin" ? C.arewa50 : failed ? C.redBg : C.greenBg;
+        return (
+          <Pressable key={n.id} disabled={!n.ref} onPress={() => n.ref && nav.navigate("Receipt", { reference: n.ref })}
+            style={({ pressed }) => [{ flexDirection: "row", gap: 12, backgroundColor: C.card, borderRadius: 24, padding: 16, borderWidth: 1, borderColor: C.line2 }, pressed && { opacity: 0.85 }]}>
+            <View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}><Feather name={icon} size={19} color={fg} /></View>
+            <View style={{ flex: 1 }}>
+              <T w="extrabold" style={{ fontSize: 14 }}>{n.title}</T>
+              <T style={{ fontSize: 13.5, color: C.body, marginTop: 2, lineHeight: 20 }}>{n.body}</T>
+              <T style={{ fontSize: 11.5, color: C.faint, marginTop: 6 }}>{fmtWhen(n.createdAt)}{n.ref ? "  ·  View receipt" : ""}</T>
+            </View>
+          </Pressable>
+        );
+      })}
+      {empty ? (
         <View style={{ alignItems: "center", paddingVertical: 80 }}>
           <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: C.soft2, alignItems: "center", justifyContent: "center" }}><Feather name="bell" size={30} color={C.faint2} /></View>
           <T w="bold" style={{ marginTop: 16, color: C.faint, fontSize: 15 }}>No notifications</T>
           <T style={{ marginTop: 4, color: C.faint, fontSize: 12.5 }}>Updates and announcements will show here.</T>
         </View>
-      )}
+      ) : null}
     </Screen>
   );
 }

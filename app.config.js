@@ -1,18 +1,19 @@
 // AREWASUB native app config (Expo prebuild -> native Android project).
 // versionCode must increase with every release (the in-app updater compares it with /api/app/version).
-const versionCode = 2;
+const versionCode = 3;
 
 module.exports = {
   expo: {
     name: "AREWASUB",
     slug: "arewasub-app",
-    version: "1.1.0",
+    version: "1.2.0",
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
     backgroundColor: "#f8fafc",
     android: {
       package: "com.arewasub.mobile",
+      googleServicesFile: "./google-services.json",
       versionCode,
       adaptiveIcon: {
         foregroundImage: "./assets/adaptive-icon.png",
@@ -20,7 +21,7 @@ module.exports = {
       },
       predictiveBackGestureEnabled: false,
       softwareKeyboardLayoutMode: "resize",
-      permissions: ["android.permission.INTERNET", "android.permission.REQUEST_INSTALL_PACKAGES", "android.permission.READ_CONTACTS"],
+      permissions: ["android.permission.INTERNET", "android.permission.REQUEST_INSTALL_PACKAGES", "android.permission.READ_CONTACTS", "android.permission.POST_NOTIFICATIONS"],
       blockedPermissions: [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
@@ -35,6 +36,10 @@ module.exports = {
       [
         "expo-splash-screen",
         { image: "./assets/splash-icon.png", imageWidth: 180, resizeMode: "contain", backgroundColor: "#2d2d7f" },
+      ],
+      [
+        "expo-notifications",
+        { icon: "./assets/notification-icon.png", color: "#2d2d7f", defaultChannel: "arewasub" },
       ],
       "./plugins/withReleaseSigning",
     ],

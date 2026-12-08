@@ -1,10 +1,12 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import * as SystemUI from "expo-system-ui";
 import { useFonts, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold } from "@expo-google-fonts/plus-jakarta-sans";
-import { NavigationContainer, DefaultTheme, DarkTheme } from "@react-navigation/native";
+import { NavigationContainer, DefaultTheme, DarkTheme, createNavigationContainerRef } from "@react-navigation/native";
+import * as Notifications from "expo-notifications";
+import { Platform } from "react-native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -14,6 +16,7 @@ import { C } from "./src/theme";
 import { ToastHost } from "./src/ui";
 import { AppHeader, BottomNav } from "./src/Shell";
 import { UpdateGate } from "./src/updater";
+import { registerForPush, setupNotificationHandler, targetOf, watchTokenChanges } from "./src/push";
 import { LoginScreen, RegisterScreen, ForgotScreen } from "./src/screens/Auth";
 import { HomeScreen } from "./src/screens/Home";
 import { DataScreen, AirtimeScreen } from "./src/screens/Buy";
@@ -21,6 +24,46 @@ import { FundScreen, TransactionsScreen, ReceiptScreen } from "./src/screens/Wal
 import { ProfileScreen, ReferralScreen, NotificationsScreen, SupportScreen, ServicesScreen, ChangePinScreen, ChangePasswordScreen } from "./src/screens/Account";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+setupNotificationHandler();
+
+const navRef = createNavigationContainerRef<any>();
+
+/** Opens the screen a tapped notification points to (receipt when it carries a ref, else Notifications). */
+function openFromNotification(resp: Notifications.NotificationResponse | null) {
+  const t = targetOf(resp);
+  if (!t) return false;
+  if (!navRef.isReady()) return false;
+  const route = navRef.getRootState()?.routeNames || [];
+  if (!route.includes("Main")) return false; // signed out: ignore
+  if (t.screen === "Receipt") navRef.navigate("Main", { screen: "Receipt", params: t.params });
+  else navRef.navigate("Main", { screen: "Notifications" });
+  return true;
+}
+
+/** Signed in: ask for notification permission, register the FCM token, and handle taps. */
+function PushBridge({ navReady }: { navReady: boolean }) {
+  const { signedIn } = useAuth();
+  const handled = useRef<string | null>(null);
+  useEffect(() => {
+    if (!signedIn || Platform.OS !== "android") return;
+    registerForPush();
+    return watchTokenChanges();
+  }, [signedIn]);
+  useEffect(() => {
+    if (!signedIn || !navReady || Platform.OS !== "android") return;
+    // App opened from a notification tap while it was closed
+    Notifications.getLastNotificationResponseAsync().then((r) => {
+      const id = r?.notification.request.identifier;
+      if (r && id && handled.current !== id) { handled.current = id; setTimeout(() => openFromNotification(r), 300); }
+    }).catch(() => {});
+    const sub = Notifications.addNotificationResponseReceivedListener((r) => {
+      handled.current = r.notification.request.identifier;
+      openFromNotification(r);
+    });
+    return () => sub.remove();
+  }, [signedIn, navReady]);
+  return null;
+}
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -78,6 +121,7 @@ function Gate() {
   const navState = useRef<any>(undefined);
   const lastSigned = useRef(signedIn);
   if (lastSigned.current !== signedIn) { lastSigned.current = signedIn; navState.current = undefined; }
+  const [navReady, setNavReady] = useState(false);
   const [fontsLoaded, fontErr] = useFonts({
     PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold,
   });
@@ -89,11 +133,12 @@ function Gate() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       {/* key forces a re-render of every screen with the new palette; navigation state is kept */}
-      <NavigationContainer key={dark ? "dark" : "light"} initialState={navState.current} onStateChange={(s) => { navState.current = s; }}
+      <NavigationContainer ref={navRef} onReady={() => setNavReady(true)} key={dark ? "dark" : "light"} initialState={navState.current} onStateChange={(s) => { navState.current = s; }}
         theme={{ ...base, colors: { ...base.colors, background: C.bg, card: C.card, primary: C.primary, text: C.ink, border: C.line } }}>
         <StatusBar style="light" />
         <Root />
       </NavigationContainer>
+      <PushBridge navReady={navReady} />
       <UpdateGate />
       <ToastHost />
     </View>

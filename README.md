@@ -21,3 +21,10 @@ In-app updates: on launch (and on resume, at most every 3 hours) the app calls `
 (`{latestVersionCode, versionName, apkUrl, notes, force}`, set in Admin › Settings › App update). If `latestVersionCode`
 is higher than this build's `versionCode` (app.config.js) it shows "Update available / Sabon update", downloads the APK
 and opens the Android installer. Bump `versionCode` in app.config.js for every release.
+
+## Push notifications (v1.2.0)
+- Firebase Cloud Messaging via `expo-notifications` (native FCM token from `getDevicePushTokenAsync`, no Expo push service).
+- `google-services.json` (Firebase project `arewasub-e9e51`, client config only) is wired through `android.googleServicesFile` in `app.config.js`.
+- After login the app creates the `arewasub` channel ("AREWASUB"), asks for POST_NOTIFICATIONS (Android 13+), and registers the token with `POST /api/devices`; logout calls `DELETE /api/devices`.
+- Tapping a notification opens the receipt when the message has `data.ref`, otherwise the Notifications screen (which lists `GET /api/notifications` + the announcement).
+- The server sends with the Firebase service account (Vercel env `FIREBASE_SERVICE_ACCOUNT`), which is never stored in this repo.
