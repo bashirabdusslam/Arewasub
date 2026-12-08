@@ -66,7 +66,7 @@ export async function api<T = Record<string, any>>(path: string, opts: { method?
 export type Me = {
   user: { id: number; fullName: string; email: string; phone: string; role: string; balance: number; referralBonus: number; referralCode: string; createdAt: string };
   settings: { announcement: string; airtimeDiscount: Record<string, number>; airtimeMin: number; airtimeMax: number; referralBonusAmount: number };
-  contact: { phone: string; whatsapp: string; email: string; address: string };
+  contact: { phone: string; whatsapp: string; email: string; address: string; facebook?: string; instagram?: string };
   referral: { invited: number; funded: number; link: string };
 };
 export type Plan = { id: number; network_id: number; name: string; validity: string | null; selling_price: number };
@@ -80,3 +80,4 @@ export type TxDetail = {
   planName: string | null; validity: string | null;
 };
 export type VirtualAccount = { bank_name: string; account_number: string; account_name: string; bank_id: string | null };
+export type AppVersion = { latestVersionCode: number; versionName: string; apkUrl: string; notes: string; force: boolean };

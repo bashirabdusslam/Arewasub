@@ -1,14 +1,15 @@
 // AREWASUB native app config (Expo prebuild -> native Android project).
-const versionCode = Number(process.env.VERSION_CODE || 1);
+// versionCode must increase with every release (the in-app updater compares it with /api/app/version).
+const versionCode = 2;
 
 module.exports = {
   expo: {
     name: "AREWASUB",
     slug: "arewasub-app",
-    version: "1.0.0",
+    version: "1.1.0",
     orientation: "portrait",
     icon: "./assets/icon.png",
-    userInterfaceStyle: "light",
+    userInterfaceStyle: "automatic",
     backgroundColor: "#f8fafc",
     android: {
       package: "com.arewasub.mobile",
@@ -19,12 +20,13 @@ module.exports = {
       },
       predictiveBackGestureEnabled: false,
       softwareKeyboardLayoutMode: "resize",
-      permissions: ["android.permission.INTERNET"],
+      permissions: ["android.permission.INTERNET", "android.permission.REQUEST_INSTALL_PACKAGES", "android.permission.READ_CONTACTS"],
       blockedPermissions: [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.RECORD_AUDIO",
+        "android.permission.WRITE_CONTACTS",
       ],
     },
     plugins: [
@@ -36,6 +38,6 @@ module.exports = {
       ],
       "./plugins/withReleaseSigning",
     ],
-    extra: { apiBase: "https://arewasub.vercel.app" },
+    extra: { apiBase: "https://arewasub.vercel.app", versionCode },
   },
 };
