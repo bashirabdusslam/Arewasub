@@ -83,6 +83,8 @@ export async function promptBiometric(title = "Bude AREWASUB · Unlock AREWASUB"
 
 type LockCtx = {
   locked: boolean;
+  /** false until saved settings are read and the cold-start lock decision is made (keeps the splash up). */
+  lockReady: boolean;
   timeout: LockTimeout;
   setTimeoutPref: (t: LockTimeout) => void;
   bioEnabled: boolean;
@@ -110,6 +112,7 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
   const [appState, setAppState] = useState<AppStateStatus>((AppState.currentState as AppStateStatus) || "active");
   const bgAt = useRef<number | null>(null);
   const coldChecked = useRef(false);
+  const [lockReady, setLockReady] = useState(false);
 
   const hasPin: boolean | null = typeof me?.user.hasPin === "boolean" ? me.user.hasPin : cachedHasPin;
   const st = useRef({ signedIn, timeout, bioEnabled, hasPin, bioReady: bio.ready });
@@ -146,6 +149,7 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
     if (!ready || !loaded || coldChecked.current) return;
     coldChecked.current = true;
     if (signedIn && lockUsable({ hasPin, bioEnabled, bioReady: bio.ready })) setLocked(true);
+    setLockReady(true);
   }, [ready, loaded, signedIn, hasPin, bioEnabled, bio.ready]);
 
   // Signed out -> never locked; forget the per-account PIN flag
@@ -202,14 +206,14 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(() => ({
-    locked, timeout, setTimeoutPref, bioEnabled, setBioEnabled, hideRecents, setHideRecents, bio, refreshBio, hasPin, unlock, lockNow,
-  }), [locked, timeout, setTimeoutPref, bioEnabled, setBioEnabled, hideRecents, setHideRecents, bio, refreshBio, hasPin, unlock, lockNow]);
+    locked, lockReady, timeout, setTimeoutPref, bioEnabled, setBioEnabled, hideRecents, setHideRecents, bio, refreshBio, hasPin, unlock, lockNow,
+  }), [locked, lockReady, timeout, setTimeoutPref, bioEnabled, setBioEnabled, hideRecents, setHideRecents, bio, refreshBio, hasPin, unlock, lockNow]);
 
   return (
     <Ctx.Provider value={value}>
       {children}
-      {/* Blank cover while in the background (FLAG_SECURE also blanks the Recent apps preview). */}
-      {signedIn && appState === "background" ? <PrivacyCover /> : null}
+      {/* Blank cover while in the background and under the lock screen (FLAG_SECURE also blanks the Recent apps preview). */}
+      {signedIn && (appState === "background" || locked) ? <PrivacyCover /> : null}
     </Ctx.Provider>
   );
 }
@@ -297,14 +301,14 @@ export function LockScreen() {
     }
   }
 
+  const pinRef = useRef("");
+  pinRef.current = pin;
   const press = (k: string) => {
-    if (padDisabled) return;
-    setPin((p) => {
-      if (p.length >= 4) return p;
-      const n = p + k;
-      if (n.length === 4) setTimeout(() => submit(n), 80);
-      return n;
-    });
+    if (padDisabled || pinRef.current.length >= 4) return;
+    const n = pinRef.current + k;
+    pinRef.current = n;
+    setPin(n);
+    if (n.length === 4) setTimeout(() => submit(n), 80);
   };
 
   function askSignOut() {
@@ -320,7 +324,7 @@ export function LockScreen() {
   const noticeColor = notice?.tone === "error" ? C.red : notice?.tone === "warn" ? (darkOn() ? C.gold400 : C.gold700) : C.muted;
 
   return (
-    <Modal visible={locked} animationType="fade" statusBarTranslucent onRequestClose={() => {}}>
+    <Modal visible={locked} animationType="none" statusBarTranslucent onRequestClose={() => {}}>
       <View style={{ flex: 1, backgroundColor: C.card }}>
         {/* Deep-blue AREWASUB header */}
         <View style={{ backgroundColor: C.primary, paddingTop: insets.top + 28, paddingBottom: 30, paddingHorizontal: 24, alignItems: "center", borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: "hidden" }}>

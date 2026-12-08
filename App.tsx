@@ -145,7 +145,8 @@ function Gate() {
   const [fontsLoaded, fontErr] = useFonts({
     PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold,
   });
-  const done = ready && loaded && (fontsLoaded || !!fontErr);
+  const { lockReady } = useAppLock();
+  const done = ready && loaded && lockReady && (fontsLoaded || !!fontErr);
   useEffect(() => { if (done) SplashScreen.hideAsync().catch(() => {}); }, [done]);
   useEffect(() => { SystemUI.setBackgroundColorAsync(C.bg).catch(() => {}); }, [dark]);
   if (!done) return null;
